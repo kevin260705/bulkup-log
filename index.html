@@ -1733,7 +1733,13 @@ function pkFilter(q){
   box.querySelectorAll('.pk-sec').forEach(sec=>{let vis=0;sec.querySelectorAll('.pk-i').forEach(b=>{const on=!k||b.dataset.k.includes(k);b.style.display=on?'':'none';if(on)vis++;});sec.style.display=vis?'':'none';if(vis)any=true;});
   const none=box.querySelector('.pk-none');if(none)none.style.display=any?'none':'';
 }
-function addOwnEx(){const v=(document.getElementById('ownEx').value||'').trim();if(v)addCustomEx(v);}
+// 직접 입력한 이름 정리: 화면·버튼을 깨는 문자(" \ < > `) 빼고, 이미 있는 종목과 띄어쓰기·ㅔ/ㅐ만 다르면 그 이름으로 (기록이 갈라지지 않게)
+function cleanExName(v){
+  v=String(v||'').replace(/["\\<>`]/g,'').replace(/\s+/g,' ').trim();if(!v)return '';
+  const k=hnorm(v),known=[...ALLDAYS.flatMap(d=>d.ex.map(e=>e.n)),...EX_LIB.flatMap(g=>g.ex.map(e=>e.n)),...EXTRA_EX.map(e=>e.n),...Object.values(store.logs).flatMap(l=>Object.keys(l.ex||{}))];
+  return known.find(n=>hnorm(n)===k)||v;
+}
+function addOwnEx(){const v=cleanExName(document.getElementById('ownEx').value);if(v)addCustomEx(v);}
 function addCustomEx(name){
   const base=ALLDAYS.find(d=>d.id===pickDay);
   if(base&&base.ex.some(e=>e.n===name)){closeSheet();flashSaved('이미 오늘 루틴에 있는 종목이에요');setTimeout(()=>{const c=[...document.querySelectorAll('.card[data-ex]')].find(x=>x.dataset.ex===name);if(c&&c.scrollIntoView)c.scrollIntoView({behavior:'smooth',block:'center'});},60);return;}
@@ -3046,7 +3052,7 @@ function setNoti(on){
 }
 window.addEventListener('pagehide',saveNow);
 // ---------- 새 버전 자동 적용: 앱을 열거나 돌아올 때 서버 버전과 비교해서 다르면 새로고침 (기록은 그대로) ----------
-const BUILD='1794989495';
+const BUILD='1794989771';
 let lastVerCheck=0;
 function checkUpdate(){
   if(location.protocol==='file:'||Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
