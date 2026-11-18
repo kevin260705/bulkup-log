@@ -1441,6 +1441,7 @@ const ALLDAYS = [
   {n:'사이드 레터럴 (머신/덤벨)',s:4,r:[15,20],rir:'0',rest:60,note:'',v:['sh2','sh5']},
   {n:'바벨컬 (EZ바)',s:2,r:[8,10],rir:'1',rest:90,note:'첫 세트 가볍게 15회 자극 → 중량',v:['bi1']},
  ]},
+ {id:'free',short:'프리',name:'프리',free:true,ex:[]},
 ];
 // 주 횟수 → 어떤 날들을 어떤 순서로 (표 하나로 관리)
 const PLANS={3:['ua','fri','ub'],4:['ua','thu','fri','ub'],5:['mon','tue','thu','fri','sat']};
@@ -1524,7 +1525,7 @@ function dnum(iso){const [y,m,d]=iso.split('-').map(Number);return Math.round(Da
 function monOf(n){return n-((n+3)%7);}
 function weekNo(iso){if(!store.start)return null;return Math.floor((monOf(dnum(iso||today()))-monOf(dnum(store.start)))/7)+1;}
 function isDeload(iso){const w=weekNo(iso);return !!w&&w>0&&w%7===0&&!(store.skipDeload||[]).includes(w);}
-function weekSessions(){const s0=monOf(dnum(today()));return Object.keys(store.logs).filter(d=>{const n=dnum(d);return n>=s0&&n<s0+7&&isDone(store.logs[d]);}).length;}
+function weekSessions(){const s0=monOf(dnum(today())),O=PROGRAM.map(d=>d.id);return Object.keys(store.logs).filter(d=>{const n=dnum(d);return n>=s0&&n<s0+7&&isDone(store.logs[d])&&O.includes(store.logs[d].day);}).length;}
 function renderWeek(){
   const el=document.getElementById('weekBadge'),wc=document.getElementById('weekCount');if(!el)return;const w=weekNo(today());
   if(!w||w<1){el.textContent='첫 세트 완료 시 1주차 시작';el.className='';if(wc)wc.textContent='0/'+PROGRAM.length;return;}
@@ -1539,7 +1540,7 @@ function doneTodayId(){const l=store.logs[today()];return l&&isDone(l)?l.day:nul
 // 다음 차례: 오늘까지 마지막으로 완료한 부위의 다음 순서
 // 이번 주(월~일)에 이미 한 운동은 건너뛰고, 마지막 운동 다음 순서부터 고르기
 function pickNext(past,t){
-  const O=PROGRAM.map(d=>d.id);if(!past.length)return O[0];
+  const O=PROGRAM.map(d=>d.id);past=past.filter(d=>O.includes(store.logs[d].day));if(!past.length)return O[0];
   const s0=monOf(dnum(t)),doneWk=new Set(past.filter(d=>dnum(d)>=s0).map(d=>store.logs[d].day));
   const i0=O.indexOf(store.logs[past[past.length-1]].day)+1;
   for(let j=0;j<O.length;j++){const id=O[(i0+j)%O.length];if(!doneWk.has(id))return id;}
@@ -1626,6 +1627,7 @@ function renderTabs(){
   const done=doneTodayId(),next=nextDay();
   document.getElementById('tabs').innerHTML=
     PROGRAM.map(p=>`<button class="tab ${p.id===curTab?'active':''}" style="--c:${DAY_COLOR[p.id]}" onclick="curTab='${p.id}';render()"><i></i>${p.short}${p.id===done?'<em class="done">완료</em>':p.id===next&&p.id!==curTab?`<em>${done?'다음':'추천'}</em>`:''}</button>`).join('')
+    +`<button class="tab ${curTab==='free'?'active':''}" onclick="curTab='free';render()"><i></i>프리${done==='free'?'<em class="done">완료</em>':''}</button>`
     +`<button class="tab ${curTab==='run'?'active':''}" onclick="curTab='run';render()"><i></i>러닝${runKm(today())?'<em class="done">완료</em>':''}</button>`;
 }
 
@@ -1796,18 +1798,18 @@ function renderDay(day){
   const dayOn=!!(store.logs[curDate]&&store.logs[curDate].day===day.id&&isDone(store.logs[curDate]));
   return `${renderQuote()}<section class="dayhead" style="--c:${c}">
       <div class="dh-done${dayOn?' on':''}"><span>${dayOn?'운동 완료':'운동 완료로 표시'}<small>${isToday?'오늘':dayLabel(curDate)} · ${day.name}</small></span><button class="sw ${dayOn?'on':''}" onclick="toggleDayDone('${day.id}')" aria-label="운동 완료"></button></div>
-      <div class="dh-top"><span class="kicker"><i></i>${idx>=0?'DAY '+(idx+1):'지난 루틴'}${status}</span>
+      <div class="dh-top"><span class="kicker"><i></i>${day.free?'자유 운동':idx>=0?'DAY '+(idx+1):'지난 루틴'}${status}</span>
         <label class="datebtn">${isToday?'오늘':dayLabel(curDate)}${chevDown}<input type="date" value="${curDate}" onchange="curDate=this.value||today();render()"></label></div>
       <h2>${day.name}</h2>
       ${(()=>{const up=day.ex.filter(x=>{const t=stallInfo(x);return t&&t.up;}).length;return up?`<div class="dh-up">💡 오늘 무게 증량해볼 종목 ${up}개</div>`:'';})()}
-      <div class="dh-meta">${day.ex.length}종목 · ${totalSets}세트 · 약 ${mins}분${day.opt?' · '+day.opt:''}</div>
+      <div class="dh-meta">${day.free&&!day.ex.length?'정해진 종목 없이 하고 싶은 운동을 골라 담는 날':`${day.ex.length}종목 · ${totalSets}세트 · 약 ${mins}분${day.opt?' · '+day.opt:''}`}</div>
       ${dl?'<div class="dl-note">디로드 주 · 세트 절반, RIR 3~4로 가볍게 회복</div>':''}
       <div class="dh-prog"><div class="dh-nums"><b>${doneSets}</b><span>/ ${totalSets} 세트 완료</span><em>${pct}%</em></div><div class="prog"><div style="width:${pct}%"></div></div></div>
       ${!store.start?`<div class="rowbtns"><button class="btn primary" onclick="store.start=curDate;save();render()">이 날짜를 프로그램 시작일로</button></div>`:''}
     </section>
     ${cards}
     ${suggestCustom(day)}
-    <button class="addex" onclick="openExPicker('${day.id}')"><span>+</span>종목 추가<small>루틴 끝나고 더 하고 싶은 운동</small></button>
+    <button class="addex" onclick="openExPicker('${day.id}')"><span>+</span>종목 추가<small>${day.free?'루틴 종목, 복근·유산소, 직접 입력 모두 가능':'루틴 끝나고 더 하고 싶은 운동'}</small></button>
     <div class="finish"><button class="btn ok big" onclick="finishDay('${day.id}')">운동 마무리</button><button class="btn danger small" onclick="if(confirm('${curDate} 기록을 삭제할까요?')){delete store.logs[curDate];save();render()}">이 날 기록 삭제</button></div>`;
 }
 // 엔터(키패드 '다음'): kg → 같은 세트 횟수 → 다음 세트 kg … 마지막이면 키보드 닫기
@@ -1993,7 +1995,7 @@ function tick(){
 function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator();const g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.2;o.start();setTimeout(()=>{o.stop();c.close();},350);}catch(e){}}
 
 // ---------- 달력 ----------
-const DAY_COLOR={mon:'var(--primary)',tue:'var(--primary)',thu:'var(--primary)',fri:'var(--primary)',sat:'var(--primary)',ua:'var(--primary)',ub:'var(--primary)'};
+const DAY_COLOR={free:'var(--primary)',mon:'var(--primary)',tue:'var(--primary)',thu:'var(--primary)',fri:'var(--primary)',sat:'var(--primary)',ua:'var(--primary)',ub:'var(--primary)'};
 const WD=['일','월','화','수','목','금','토'];
 const ICON_CAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
 const ICON_HOME='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>';
@@ -3021,7 +3023,7 @@ function setNoti(on){
 }
 window.addEventListener('pagehide',saveNow);
 // ---------- 새 버전 자동 적용: 앱을 열거나 돌아올 때 서버 버전과 비교해서 다르면 새로고침 (기록은 그대로) ----------
-const BUILD='1794377308';
+const BUILD='1794988794';
 let lastVerCheck=0;
 function checkUpdate(){
   if(location.protocol==='file:'||Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
