@@ -1653,8 +1653,19 @@ const EXTRA_EX=[
   {n:'실내 사이클',s:1,r:[20,30],rir:'대화 가능한 속도',rest:0,cardio:true,v:[],note:'무릎 부담 적은 유산소. 하체 날 다음 날에도 가볍게 가능'},
   {n:'인클라인 걷기 (트레드밀)',s:1,r:[20,40],rir:'숨이 약간 찰 정도',rest:0,cardio:true,v:[],note:'경사 8~12%, 속도 4~5km/h. 관절 부담이 가장 적음'},
 ];
+// 루틴 밖 유명 종목 (종목 추가 목록 아래쪽, 부위별). 추가하면 이 세트·반복·휴식으로 시작
+const LX=(n,r,rest,o)=>Object.assign({n,s:3,r,rir:r[0]<8?'1~2':'0~1',rest,v:[],note:''},o||{});
+const EX_LIB=[
+  {g:'가슴',ex:[LX('바벨 벤치프레스',[6,10],150),LX('인클라인 바벨 벤치프레스',[6,10],150),LX('체스트 프레스 머신',[8,12],120),LX('덤벨 플라이',[10,15],75),LX('케이블 크로스오버',[12,15],60),LX('딥스',[6,12],120),LX('푸시업',[10,20],60)]},
+  {g:'등',ex:[LX('데드리프트',[5,8],180),LX('풀업',[5,10],120),LX('친업',[5,10],120),LX('시티드 케이블 로우',[8,12],90),LX('원암 덤벨 로우',[8,12],90),LX('스트레이트 암 풀다운',[12,15],60),LX('백 익스텐션',[10,15],75)]},
+  {g:'어깨',ex:[LX('머신 숄더프레스',[8,12],120),LX('아놀드 프레스',[8,12],120),LX('케이블 레터럴 레이즈',[12,15],60),LX('프론트 레이즈',[12,15],60),LX('페이스풀',[12,15],60),LX('덤벨 슈러그',[10,15],60)]},
+  {g:'팔',ex:[LX('덤벨 컬',[10,12],60),LX('해머컬',[10,12],60),LX('프리처 컬',[10,12],60),LX('케이블 컬',[10,15],60),LX('덤벨 킥백',[12,15],60),LX('오버헤드 덤벨 익스텐션',[10,12],75),LX('클로즈그립 벤치프레스',[6,10],120)]},
+  {g:'하체',ex:[LX('바벨 스쿼트',[6,10],180),LX('스미스 스쿼트',[8,12],150),LX('고블릿 스쿼트',[10,15],90),LX('불가리안 스플릿 스쿼트',[8,12],90),LX('런지',[10,12],90),LX('힙 쓰러스트',[8,12],90),LX('힙 어덕션',[12,15],60),LX('시티드 카프레이즈',[12,15],60)]},
+  {g:'복근',ex:[LX('행잉 레그레이즈',[10,15],60,{abs:true}),LX('케이블 크런치',[12,15],60,{abs:true}),LX('러시안 트위스트',[15,20],60,{abs:true}),LX('앱 롤아웃',[8,12],60,{abs:true}),LX('플랭크',[30,60],60,{abs:true,note:'횟수 칸에 버틴 초'})]},
+  {g:'유산소',ex:['천국의 계단','로잉머신','줄넘기','일립티컬'].map(n=>({n,s:1,r:[10,30],rir:'숨이 약간 찰 정도',rest:0,cardio:true,v:[],note:''}))},
+];
 const ABS_RE=/(크런치|복근|앱도미널|레그 ?레이즈|플랭크|싯업|윗몸)/,CARDIO_RE=/(러닝|달리기|유산소|사이클|걷기|트레드밀|천국의 ?계단|로잉|줄넘기)/;
-function exDef(name){for(const d of ALLDAYS)for(const e of d.ex)if(e.n===name)return e;return EXTRA_EX.find(e=>e.n===name)||null;}
+function exDef(name){for(const d of ALLDAYS)for(const e of d.ex)if(e.n===name)return e;for(const g of EX_LIB)for(const e of g.ex)if(e.n===name)return e;return EXTRA_EX.find(e=>e.n===name)||null;}
 function isCardio(name){const d=exDef(name);return !!(d&&d.cardio)||CARDIO_RE.test(name);}
 function isAbs(name){const d=exDef(name);return !!(d&&d.abs)||ABS_RE.test(name);}
 // 그날 복근·유산소 완료 여부 (달력 문양용)
@@ -1706,15 +1717,22 @@ let pickDay=null;
 function openExPicker(dayId){
   pickDay=dayId;const lg=store.logs[curDate]&&store.logs[curDate].day===dayId?store.logs[curDate]:null;
   const base=ALLDAYS.find(d=>d.id===dayId),have=new Set(base.ex.map(e=>e.n).concat((lg&&lg.custom||[]).map(c=>c.n)));
-  const groups=[{t:'복근 · 유산소',ex:EXTRA_EX.map(e=>e.n).filter(n=>!have.has(n))}].concat(ALLDAYS.map(d=>({t:d.name,ex:d.ex.map(e=>e.n).filter(n=>!have.has(n))}))).filter(g=>g.ex.length);
+  const groups=[{t:'복근 · 유산소',ex:EXTRA_EX.map(e=>e.n).filter(n=>!have.has(n))}].concat(ALLDAYS.map(d=>({t:d.name,ex:d.ex.map(e=>e.n).filter(n=>!have.has(n))})),EX_LIB.map(g=>({t:'더 많은 종목 · '+g.g,ex:g.ex.map(e=>e.n).filter(n=>!have.has(n))}))).filter(g=>g.ex.length);
   const seen=new Set();
-  const list=groups.map(g=>{const items=g.ex.filter(n=>!seen.has(n)&&seen.add(n));return items.length?`<div class="pk-g">${g.t}</div>${items.map(n=>`<button class="pk-i" onclick="addCustomEx('${esc(n)}')">${n}<span>+</span></button>`).join('')}`:'';}).join('');
+  const list=groups.map(g=>{const items=g.ex.filter(n=>!seen.has(n)&&seen.add(n));return items.length?`<div class="pk-sec"><div class="pk-g">${g.t}</div>${items.map(n=>`<button class="pk-i" data-k="${hesc(hnorm(n))}" onclick="addCustomEx('${esc(n)}')">${n}<span>+</span></button>`).join('')}</div>`:'';}).join('')+'<div class="pk-none muted" style="display:none;margin:12px 4px">목록에 없어요 · 오른쪽 \'추가\'를 누르면 입력한 이름 그대로 들어가요</div>';
   document.getElementById('sheetIn').innerHTML=`<div class="sh-bar"></div><div class="sh-head"><h3>종목 추가</h3><button class="btn ghost small" onclick="closeSheet()">닫기</button></div>
-    <div class="pk-own"><input id="ownEx" type="text" placeholder="직접 입력 (예: 딥스, 케이블 크런치)" maxlength="30" enterkeyhint="done" onkeydown="if(event.key==='Enter'){event.preventDefault();addOwnEx();}"><button class="btn primary small" onclick="addOwnEx()">추가</button></div>
+    <div class="pk-own"><input id="ownEx" type="text" placeholder="검색하거나 직접 입력 (예: 랫풀다운)" maxlength="30" enterkeyhint="done" oninput="pkFilter(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();addOwnEx();}"><button class="btn primary small" onclick="addOwnEx()">추가</button></div>
     <div class="pk-list">${list}</div>`;
   document.getElementById('sheet').classList.add('on');
 }
 function closeSheet(){document.getElementById('sheet').classList.remove('on');}
+// 검색용: 띄어쓰기 무시, ㅔ/ㅐ·ㅖ/ㅒ 같이 보기 (렛풀다운 → 랫풀다운)
+function hnorm(t){return String(t).replace(/\s/g,'').toLowerCase().replace(/[\uAC00-\uD7A3]/g,c=>{let x=c.charCodeAt(0)-0xAC00;const m=Math.floor(x/28)%21,to={5:1,7:3}[m];if(to!=null)x+=(to-m)*28;return String.fromCharCode(x+0xAC00);});}
+function pkFilter(q){
+  const k=hnorm(q||''),box=document.querySelector('.pk-list');if(!box)return;let any=false;
+  box.querySelectorAll('.pk-sec').forEach(sec=>{let vis=0;sec.querySelectorAll('.pk-i').forEach(b=>{const on=!k||b.dataset.k.includes(k);b.style.display=on?'':'none';if(on)vis++;});sec.style.display=vis?'':'none';if(vis)any=true;});
+  const none=box.querySelector('.pk-none');if(none)none.style.display=any?'none':'';
+}
 function addOwnEx(){const v=(document.getElementById('ownEx').value||'').trim();if(v)addCustomEx(v);}
 function addCustomEx(name){
   const base=ALLDAYS.find(d=>d.id===pickDay);
@@ -2295,21 +2313,26 @@ function coachNext(){
 }
 // 부위 분류 (세트 수 집계용)
 function muscleOf(n){
-  if(/레그프레스|핵스쿼트|스쿼트|레그 익스텐션/.test(n))return '대퇴사두';
+  if(/클로즈그립|킥백/.test(n))return '삼두';
+  if(/슈러그/.test(n))return '승모근';
+  if(/백 익스텐션|굿모닝/.test(n))return '햄스트링·둔근';
+  if(/페이스풀/.test(n))return '후면 삼각근';
+  if(/아놀드|프론트 레이즈/.test(n))return '전면 삼각근(프레스)';
+  if(/레그프레스|핵스쿼트|스쿼트|런지|스플릿|스텝업|레그 익스텐션/.test(n))return '대퇴사두';
   if(/쓰러스트|브릿지/.test(n))return '둔근';
   if(/어브덕션/.test(n))return '중둔근';
   if(/어덕션/.test(n))return '내전근';
-  if(/루마니안|레그컬|RDL/.test(n))return '햄스트링·둔근';
+  if(/루마니안|레그컬|RDL|데드리프트/.test(n))return '햄스트링·둔근';
   if(/카프/.test(n))return '종아리';
   if(/사이드 레터럴|레터럴/.test(n)&&!/리어/.test(n))return '측면 삼각근';
   if(/리어/.test(n))return '후면 삼각근';
   if(/숄더프레스|밀리터리/.test(n))return '전면 삼각근(프레스)';
-  if(/풀업|풀다운|로우/.test(n))return '등(광배·중부)';
+  if(/풀업|친업|풀다운|로우/.test(n))return '등(광배·중부)';
   if(/해머/.test(n))return '이두·상완근';
   if(/컬/.test(n))return '이두';
   if(/익스텐션|푸시다운|트라이셉스/.test(n))return '삼두';
-  if(/프레스|플라이|펙덱/.test(n))return '가슴';
-  if(/크런치/.test(n))return '복근';
+  if(/프레스|플라이|펙덱|딥스|푸시업|크로스오버/.test(n))return '가슴';
+  if(/크런치|레그레이즈|플랭크|트위스트|롤아웃/.test(n))return '복근';
   return null;
 }
 function coachAnalytics(){
@@ -3023,7 +3046,7 @@ function setNoti(on){
 }
 window.addEventListener('pagehide',saveNow);
 // ---------- 새 버전 자동 적용: 앱을 열거나 돌아올 때 서버 버전과 비교해서 다르면 새로고침 (기록은 그대로) ----------
-const BUILD='1794988794';
+const BUILD='1794989495';
 let lastVerCheck=0;
 function checkUpdate(){
   if(location.protocol==='file:'||Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
