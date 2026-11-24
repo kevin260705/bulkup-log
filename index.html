@@ -1795,8 +1795,11 @@ function renderDay(day){
       </tr>`);
     }
     // 지난번에 추가했던 세트: 흐린 줄로 보여주고 누르면 활성화
-    const lastN=last&&store.logs[last.date].day===day.id?ex.s+(last.extra||0):0;
-    for(let k=N;k<lastN;k++){const ls=(last.sets||[])[k]||{};
+    // 세트 수는 루틴마다 달라서, 같은 루틴 요일의 지난 기록 기준 (사이에 다른 요일에 했어도)
+    const sd=Object.keys(store.logs).filter(d=>d<curDate&&store.logs[d].day===day.id&&Object.keys(store.logs[d].ex).some(n=>exKey(n)===exKey(ex.n))).sort().pop();
+    const same=sd?store.logs[sd].ex[Object.keys(store.logs[sd].ex).find(n=>exKey(n)===exKey(ex.n))]:null;
+    const lastN=same?ex.s+(same.extra||0):0;
+    for(let k=N;k<lastN;k++){const ls=(same.sets||[])[k]||{};
       rows.push(`<tr class="ghostrow" onclick="addSet('${day.id}','${esc(ex.n)}')" role="button" aria-label="${k+1}세트 활성화"><td><span class="sn">${k+1}</span></td><td colspan="2"><span class="gtext">지난번 추가한 세트${ls.w!=null?` · ${ls.w}${ex.assist?'lb':'kg'} × ${ls.r??'-'}`:''}</span></td><td><span class="gadd">+</span></td></tr>`);}
     return `<div class="card ${isCurrent?'current':''}" id="ex${i}" data-ex="${ex.n.replace(/"/g,'&quot;')}" style="--c:${DAY_COLOR[day.id]}">
       <h3><span><span class="exn">${i+1}</span>${ex.n}${ex.custom?'<span class="add-badge">추가</span>':''}${ex.warm?'<span class="add-badge">몸풀기</span>':''}${isCurrent?'<span class="cur-badge">진행 중</span>':''}</span><span class="idx">${i+1}/${day.ex.length}</span></h3>
@@ -3052,7 +3055,7 @@ function setNoti(on){
 }
 window.addEventListener('pagehide',saveNow);
 // ---------- 새 버전 자동 적용: 앱을 열거나 돌아올 때 서버 버전과 비교해서 다르면 새로고침 (기록은 그대로) ----------
-const BUILD='1794989771';
+const BUILD='1795508181';
 let lastVerCheck=0;
 function checkUpdate(){
   if(location.protocol==='file:'||Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
