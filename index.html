@@ -1132,7 +1132,7 @@
   .hiit-phase-label{text-align:left;font-size:12px;color:hsl(var(--muted-foreground));margin-bottom:8px}
   .hiit-progress{height:9px;border-radius:99px;background:hsl(var(--border));overflow:hidden}
   .hiit-progress span{display:block;height:100%;border-radius:inherit;background:hsl(var(--primary));transition:width .25s linear}
-  .hiit-overall{margin-top:22px}
+  .hiit-overall{margin:0 0 22px;padding:14px 15px;border-radius:16px;background:hsl(var(--elev))}
   .hiit-overall-meta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:9px;font-size:13px;text-align:left}
   .hiit-overall-meta b{color:hsl(var(--primary));font-variant-numeric:tabular-nums;white-space:nowrap}
   .hiit-overall-bar{height:13px;border-radius:99px;background:hsl(var(--border));overflow:hidden}
@@ -1141,7 +1141,7 @@
   .hiit-remaining b{color:hsl(var(--foreground))}
   .hiit-paused-note{font-size:13px;color:hsl(var(--muted-foreground));margin:0 0 14px}
   .hiit-actions{display:grid;gap:9px}
-  .hiit-pause{width:100%}
+  .hiit-pause{width:100%;margin:0 0 22px}
   .hiit-secondary-actions{display:flex;gap:9px}
   .hiit-secondary-actions .btn{flex:1;min-width:0}
   .hiit-history h3{font-size:16px;margin:0 0 10px}
@@ -1182,7 +1182,7 @@
   <button class="btn ghost" onclick="stopBtn()" aria-label="정지"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
 </div></div>
 
-<script src="hiit.js?v=7"></script>
+<script src="hiit.js?v=8"></script>
 <script>
 // ---------- 프로그램 정의 ----------
 const V = {
@@ -3112,7 +3112,7 @@ function setNoti(on){
 }
 window.addEventListener('pagehide',saveNow);
 // ---------- 새 버전 자동 적용: 앱을 열거나 돌아올 때 서버 버전과 비교해서 다르면 새로고침 (기록은 그대로) ----------
-const BUILD='1796107803';
+const BUILD='1796108360';
 let lastVerCheck=0;
 function checkUpdate(){
   if(location.protocol==='file:'||Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
