@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
+import android.media.AudioAttributes
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
@@ -16,16 +17,23 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
+import java.util.Locale
 
 /** Keeps every HIIT phase and its cues running while the WebView is hidden or the screen is locked. */
 class HiitTimerService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var session: Session? = null
     private var tone: ToneGenerator? = null
+    private var speech: TextToSpeech? = null
+    private var speechReady = false
+    private var pendingSpeech: String? = null
+    private var pendingSpeechPhase: String? = null
+    private var destroyed = false
     private var shownSecond = Long.MIN_VALUE
     private var countdownKey = ""
 
@@ -112,6 +120,7 @@ class HiitTimerService : Service() {
             this, ONGOING_ID, ongoing(active),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         )
+        if (intent?.action == ACTION_START && active.warmup > 0) cue(active, "warmup")
         handler.removeCallbacks(ticker)
         shownSecond = Long.MIN_VALUE
         handler.post(ticker)
@@ -207,13 +216,61 @@ class HiitTimerService : Service() {
 
     private fun cue(current: Session, phase: String) {
         if (current.sound) {
-            if (phase == "work") {
-                beep(ToneGenerator.TONE_DTMF_3, 550)
-                handler.postDelayed({ beep(ToneGenerator.TONE_DTMF_3, 550) }, 700L)
-            } else if (phase == "done") playCompletionCue()
-            else beep(ToneGenerator.TONE_DTMF_0, 900)
+            if (current.voice) {
+                val words = phaseText(phase, current.round)
+                if (phase == "done") speakOnce(this, words)
+                else speakOrBeep(words, phase)
+            } else beepPhase(phase)
         }
         if (current.vibrate) vibrate(this, phase == "work" || phase == "done")
+    }
+
+    private fun beepPhase(phase: String) {
+        if (phase == "work") {
+            beep(ToneGenerator.TONE_DTMF_3, 550)
+            handler.postDelayed({ beep(ToneGenerator.TONE_DTMF_3, 550) }, 700L)
+        } else if (phase == "done") playCompletionCue()
+        else beep(ToneGenerator.TONE_DTMF_0, 900)
+    }
+
+    private fun speakOrBeep(words: String, phase: String) {
+        if (speechReady) {
+            val result = speech?.speak(words, TextToSpeech.QUEUE_FLUSH, null, "hiit-${System.nanoTime()}")
+            if (result == TextToSpeech.SUCCESS) return
+            beepPhase(phase)
+            return
+        }
+        pendingSpeech = words
+        pendingSpeechPhase = phase
+        if (speech == null) initSpeech()
+    }
+
+    private fun initSpeech() {
+        speech = runCatching {
+            TextToSpeech(applicationContext) { status ->
+                handler.post {
+                    if (destroyed) return@post
+                    val engine = speech ?: return@post
+                    val language = if (status == TextToSpeech.SUCCESS) engine.setLanguage(Locale.KOREAN) else TextToSpeech.LANG_NOT_SUPPORTED
+                    speechReady = language != TextToSpeech.LANG_MISSING_DATA && language != TextToSpeech.LANG_NOT_SUPPORTED
+                    if (speechReady) {
+                        engine.setAudioAttributes(speechAudioAttributes())
+                        engine.setSpeechRate(1.05f)
+                        pendingSpeech?.let {
+                            if (engine.speak(it, TextToSpeech.QUEUE_FLUSH, null, "hiit-${System.nanoTime()}") != TextToSpeech.SUCCESS)
+                                pendingSpeechPhase?.let { fallback -> beepPhase(fallback) }
+                        }
+                    } else pendingSpeechPhase?.let { beepPhase(it) }
+                    pendingSpeech = null
+                    pendingSpeechPhase = null
+                }
+            }
+        }.getOrNull()
+        if (speech == null) {
+            pendingSpeechPhase?.let { beepPhase(it) }
+            pendingSpeech = null
+            pendingSpeechPhase = null
+        }
     }
 
     private fun beep(type: Int, lengthMs: Int) {
@@ -234,7 +291,10 @@ class HiitTimerService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         handler.removeCallbacksAndMessages(null)
+        speech?.shutdown()
+        speech = null
         tone?.release()
         tone = null
         super.onDestroy()
@@ -270,6 +330,7 @@ class HiitTimerService : Service() {
         val rounds: Int,
         val cooldown: Int,
         val sound: Boolean,
+        val voice: Boolean,
         val vibrate: Boolean,
         val startedAt: Long,
         var phase: String,
@@ -291,7 +352,7 @@ class HiitTimerService : Service() {
         fun configJson(): JSONObject = JSONObject()
             .put("warmup", warmup).put("work", work).put("recovery", recovery)
             .put("rounds", rounds).put("cooldown", cooldown)
-            .put("mode", mode).put("sound", sound).put("vibrate", vibrate)
+            .put("mode", mode).put("sound", sound).put("voice", voice).put("vibrate", vibrate)
 
         fun toJson(): JSONObject = configJson()
             .put("id", id).put("startedAt", startedAt).put("phase", phase)
@@ -309,7 +370,7 @@ class HiitTimerService : Service() {
                 val mode = if (json.optString("mode") == "run") "run" else "bike"
                 val id = json.optString("id").takeIf { it.isNotBlank() } ?: now.toString()
                 return Session(id, mode, warmup, work, recovery, rounds, cooldown,
-                    json.optBoolean("sound", true), json.optBoolean("vibrate", true), now,
+                    json.optBoolean("sound", true), json.optBoolean("voice", true), json.optBoolean("vibrate", true), now,
                     "warmup", 1, now + warmup * 1000L, remainingMs = warmup * 1000L)
             }
 
@@ -317,7 +378,7 @@ class HiitTimerService : Service() {
                 json.getString("id"), json.optString("mode", "bike"),
                 json.getInt("warmup"), json.getInt("work"), json.getInt("recovery"),
                 json.getInt("rounds"), json.getInt("cooldown"),
-                json.optBoolean("sound", true), json.optBoolean("vibrate", true),
+                json.optBoolean("sound", true), json.optBoolean("voice", true), json.optBoolean("vibrate", true),
                 json.getLong("startedAt"), json.getString("phase"), json.getInt("round"),
                 json.getLong("endAt"), json.optBoolean("paused"), json.optLong("pausedAt"),
                 json.optLong("remainingMs"), json.optLong("totalPauseMs"), json.optInt("doneRounds")
@@ -378,8 +439,9 @@ class HiitTimerService : Service() {
             context.startService(Intent(context, HiitTimerService::class.java).setAction(mapped))
         }
 
-        fun testCue(context: Context, sound: Boolean, vibration: Boolean) {
-            if (sound) runCatching {
+        fun testCue(context: Context, sound: Boolean, vibration: Boolean, voice: Boolean = false) {
+            if (sound && voice) speakOnce(context, "1회차 빠르게")
+            else if (sound) runCatching {
                 val generator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
                 generator.startTone(ToneGenerator.TONE_DTMF_3, 550)
                 val callbacks = Handler(Looper.getMainLooper())
@@ -387,6 +449,40 @@ class HiitTimerService : Service() {
                 callbacks.postDelayed({ generator.release() }, 1450L)
             }
             if (vibration) vibrate(context, true)
+        }
+
+        private fun phaseText(phase: String, round: Int): String = when (phase) {
+            "warmup" -> "준비 운동 시작"
+            "work" -> "${round}회차 빠르게"
+            "recovery" -> "${round}회차 천천히 회복"
+            "cooldown" -> "마무리 운동 시작"
+            else -> "운동 완료"
+        }
+
+        private fun speechAudioAttributes(): AudioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+
+        private fun speakOnce(context: Context, words: String) {
+            var engine: TextToSpeech? = null
+            val callbacks = Handler(Looper.getMainLooper())
+            engine = runCatching {
+                TextToSpeech(context.applicationContext) { status ->
+                    callbacks.post {
+                        val ready = engine
+                        val language = if (status == TextToSpeech.SUCCESS) ready?.setLanguage(Locale.KOREAN) else TextToSpeech.LANG_NOT_SUPPORTED
+                        if (ready != null && language != TextToSpeech.LANG_MISSING_DATA && language != TextToSpeech.LANG_NOT_SUPPORTED) {
+                            ready.setAudioAttributes(speechAudioAttributes())
+                            ready.setSpeechRate(1.05f)
+                            if (ready.speak(words, TextToSpeech.QUEUE_FLUSH, null, "hiit-once-${System.nanoTime()}") != TextToSpeech.SUCCESS)
+                                playCompletionCue()
+                        } else playCompletionCue()
+                        callbacks.postDelayed({ ready?.shutdown() }, 6000L)
+                    }
+                }
+            }.getOrNull()
+            if (engine == null) playCompletionCue()
         }
 
         fun clearCompletion(context: Context, id: String) {

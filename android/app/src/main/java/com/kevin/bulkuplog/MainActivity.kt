@@ -255,6 +255,11 @@ class MainActivity : ComponentActivity() {
             HiitTimerService.testCue(this@MainActivity, sound, vibration)
         }
 
+        @JavascriptInterface
+        fun testHiitVoiceCue(sound: Boolean, vibration: Boolean, voice: Boolean) {
+            HiitTimerService.testCue(this@MainActivity, sound, vibration, voice)
+        }
+
         /** Saves a backup file to Downloads; WebView cannot follow `data:` download links. */
         @JavascriptInterface
         fun saveFile(name: String, text: String) {

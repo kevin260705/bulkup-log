@@ -1,5 +1,5 @@
 // HIIT is a separate cardio session. It does not change the strength routine or running distance.
-const HIIT_DEFAULT = {mode:'bike',warmup:480,work:30,recovery:90,rounds:6,cooldown:300,sound:true,vibrate:true};
+const HIIT_DEFAULT = {mode:'bike',warmup:480,work:30,recovery:90,rounds:6,cooldown:300,sound:true,voice:true,vibrate:true};
 const HIIT_LIMITS = {warmup:[0,1800],work:[5,180],recovery:[10,600],rounds:[1,20],cooldown:[0,1800]};
 let hiitUiKey='',hiitWebCueKey='',hiitWebCountdownKey='',hiitAudio=null;
 
@@ -35,6 +35,7 @@ function hiitNext(s,at,skipped){
   if(s.phase==='work'&&!skipped)s.doneRounds=Math.max(s.doneRounds||0,s.round);
   const next=s.phase==='warmup'?'work':s.phase==='work'?'recovery':s.phase==='recovery'?(s.round<s.rounds?'work':'cooldown'):'done';
   if(next==='done'){
+    if(Date.now()-at<1500)hiitCueWeb('done',s);
     hiitRecord({id:s.id,completedAt:at,startedAt:s.startedAt,actualSec:Math.max(0,Math.round((at-s.startedAt-(s.totalPauseMs||0))/1000)),
       rounds:s.rounds,doneRounds:s.doneRounds||0,mode:s.mode,config:hiitWebConfig(s)});
     store.hiitActive=null;persist();return;
@@ -50,7 +51,7 @@ function hiitAdvanceWeb(s,now){
   while(store.hiitActive&&now>=s.endAt&&guard++<50){hiitNext(s,s.endAt,false);changed=true;}
   if(changed)persist();
 }
-function hiitWebConfig(s){return {mode:s.mode,warmup:s.warmup,work:s.work,recovery:s.recovery,rounds:s.rounds,cooldown:s.cooldown,sound:s.sound,vibrate:s.vibrate};}
+function hiitWebConfig(s){return {mode:s.mode,warmup:s.warmup,work:s.work,recovery:s.recovery,rounds:s.rounds,cooldown:s.cooldown,sound:s.sound,voice:s.voice,vibrate:s.vibrate};}
 function hiitRemainingMs(s){return s.paused?s.remainingMs:Math.max(0,s.endAt-Date.now());}
 function hiitTotalRemainingSec(s){
   let sec=hiitRemainingMs(s)/1000;
@@ -62,7 +63,7 @@ function hiitTotalRemainingSec(s){
 function hiitSet(key,value){
   const c=hiitConfig();
   if(key==='mode')c.mode=value==='run'?'run':'bike';
-  else if(key==='sound'||key==='vibrate')c[key]=!!value;
+  else if(key==='sound'||key==='voice'||key==='vibrate'){c[key]=!!value;if(key==='voice'&&c.voice)c.sound=true;}
   else if(HIIT_LIMITS[key]){const [lo,hi]=HIIT_LIMITS[key];c[key]=Math.max(lo,Math.min(hi,Math.round(+value||0)));}
   store.hiitConfig=c;persist();render();
 }
@@ -75,9 +76,18 @@ function hiitBeepWeb(frequency=880,duration=.15){
     const at=hiitAudio.currentTime;o.start(at);o.stop(at+duration);o.onended=()=>{o.disconnect();g.disconnect();};
   }catch(e){}
 }
+function hiitSpeechText(phase,round){return phase==='warmup'?'준비 운동 시작':phase==='work'?`${round}회차 빠르게`:phase==='recovery'?`${round}회차 천천히 회복`:phase==='cooldown'?'마무리 운동 시작':'운동 완료';}
+function hiitSpeakWeb(text){
+  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
+  try{const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=1.05;
+    const korean=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('ko'));
+    if(korean)u.voice=korean;
+    speechSynthesis.cancel();speechSynthesis.speak(u);return true;
+  }catch(e){return false;}
+}
 function hiitCueWeb(phase,s){
   const key=`${s.id}:${phase}:${s.round}:${s.endAt}`;if(hiitWebCueKey===key)return;hiitWebCueKey=key;
-  if(s.sound){
+  if(s.sound&&(!s.voice||!hiitSpeakWeb(hiitSpeechText(phase,s.round)))){
     if(phase==='work'){hiitBeepWeb(1040,.55);setTimeout(()=>hiitBeepWeb(1040,.55),700);}
     else hiitBeepWeb(phase==='done'?1040:660,phase==='done'?1.4:.9);
   }
@@ -85,9 +95,12 @@ function hiitCueWeb(phase,s){
 }
 function hiitTestCue(){
   const c=hiitConfig();
-  if(hiitNativeSupported())NATIVE.testHiitCue(!!c.sound,!!c.vibrate);
+  if(hiitNativeSupported()){
+    if(typeof NATIVE.testHiitVoiceCue==='function')NATIVE.testHiitVoiceCue(!!c.sound,!!c.vibrate,!!c.voice);
+    else NATIVE.testHiitCue(!!c.sound,!!c.vibrate);
+  }
   else hiitCueWeb('work',Object.assign({id:'test',round:1,endAt:Date.now()},c));
-  flashSaved('알림음·진동 테스트');
+  flashSaved('안내·진동 테스트');
 }
 function startHiit(){
   if(curDate!==today()){curDate=today();render();return;}
@@ -101,7 +114,7 @@ function startHiit(){
   }else{
     const now=Date.now();store.hiitActive=Object.assign({id,startedAt:now,phase:'warmup',round:1,
       endAt:now+c.warmup*1000,remainingMs:c.warmup*1000,paused:false,pausedAt:0,totalPauseMs:0,doneRounds:0},c);
-    persist();hiitAdvanceWeb(store.hiitActive,now);render();
+    persist();if(c.warmup)hiitCueWeb('warmup',store.hiitActive);hiitAdvanceWeb(store.hiitActive,now);render();
   }
 }
 function hiitControl(action){
@@ -142,6 +155,13 @@ function renderHiit(){
   }else{
     const field=(label,key,unit,step=1)=>`<label class="hiit-field"><span>${label}</span><span><input type="number" inputmode="numeric" min="${HIIT_LIMITS[key][0]/(unit==='분'?60:1)}" max="${HIIT_LIMITS[key][1]/(unit==='분'?60:1)}" step="${step}" value="${unit==='분'?c[key]/60:c[key]}" onchange="hiitSet('${key}',${unit==='분'?'this.value*60':'this.value'})"><em>${unit}</em></span></label>`;
     body=`<section class="card hiit-setup"><div class="set-sec">운동 방식</div><div class="seg hiit-mode"><button class="${c.mode==='bike'?'on':''}" onclick="hiitSet('mode','bike')">실내 자전거</button><button class="${c.mode==='run'?'on':''}" onclick="hiitSet('mode','run')">러닝</button></div><div class="set-sec">인터벌 설정</div><div class="hiit-fields">${field('준비 운동','warmup','분')}${field('빠르게','work','초')}${field('천천히','recovery','초')}${field('반복 수','rounds','회')}${field('마무리','cooldown','분')}</div><div class="hiit-summary">총 <b>${hiitMinutes(hiitPlannedSec(c))}</b><small>빠른 구간 ${hiitMinutes(c.work*c.rounds)} · 마지막 회복 구간 포함</small></div><div class="hiit-options"><div class="grow"><span class="gl">단계 전환 알림음<small class="gsub">빠르게·회복 때 서로 다른 비프음</small></span><button class="sw ${c.sound?'on':''}" onclick="hiitSet('sound',${c.sound?'false':'true'})" aria-label="HIIT 알림음"></button></div><div class="grow"><span class="gl">진동<small class="gsub">구간이 바뀔 때 알려줘요</small></span><button class="sw ${c.vibrate?'on':''}" onclick="hiitSet('vibrate',${c.vibrate?'false':'true'})" aria-label="HIIT 진동"></button></div><button class="grow" onclick="hiitTestCue()"><span class="gl">알림음·진동 테스트</span><span class="gv">${ICON_CHEV}</span></button></div><p class="muted hiit-note">휴대폰 무음 모드에서는 소리가 나지 않을 수 있어요.${hiitNativeSupported()?' 화면을 잠가도 타이머와 알림이 이어져요.':' 화면을 잠그고 쓰려면 Android 앱을 최신 버전으로 업데이트해 주세요.'}</p>${isToday?'<button class="btn primary big hiit-start" onclick="startHiit()">HIIT 시작</button>':'<button class="btn primary big hiit-start" onclick="curDate=today();render()">오늘로 이동</button>'}</section>`;
+  }
+  if(!s){
+    const voiceControl=`<div class="grow"><span class="gl">음성 안내<small class="gsub">“1회차 빠르게”처럼 읽어줘요</small></span><button class="sw ${c.voice?'on':''}" onclick="hiitSet('voice',${c.voice?'false':'true'})" aria-label="HIIT 음성 안내"></button></div>`;
+    body=body.replace('<div class="hiit-options">',`<div class="hiit-options">${voiceControl}`)
+      .replace('빠르게·회복 때 서로 다른 비프음',c.voice?'음성 안내를 끄면 비프음으로 알려줘요':'빠르게·회복 때 서로 다른 비프음')
+      .replace('알림음·진동 테스트','안내·진동 테스트')
+      .replace('휴대폰 무음 모드에서는 소리가 나지 않을 수 있어요.','음성 안내는 미디어 볼륨, 비프음은 알림 볼륨을 사용해요.');
   }
   return `${header}${body}<section class="card hiit-history"><h3>${isToday?'오늘':'선택한 날짜'}의 HIIT 기록</h3>${hiitHistory(curDate)}</section>`;
 }
