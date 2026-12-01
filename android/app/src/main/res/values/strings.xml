@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">운동</string>
+    <string name="channel_rest">휴식 타이머</string>
+    <string name="channel_rest_done">휴식 끝 알림</string>
+    <string name="rest_title">휴식 중</string>
+    <string name="rest_ends_at">%1$s 종료</string>
+    <string name="rest_done_title">휴식 끝 · 다음 세트</string>
+    <string name="rest_done_text">다음 세트 시작할 시간이에요</string>
+    <string name="stop">중지</string>
+    <string name="channel_workout">오늘의 한 문장</string>
+    <string name="workout_title">오늘의 한 문장</string>
+</resources>
