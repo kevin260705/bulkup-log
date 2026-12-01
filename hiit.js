@@ -76,7 +76,7 @@ function hiitBeepWeb(frequency=880,duration=.15){
     const at=hiitAudio.currentTime;o.start(at);o.stop(at+duration);o.onended=()=>{o.disconnect();g.disconnect();};
   }catch(e){}
 }
-function hiitSpeechText(phase,round){return phase==='warmup'?'준비 운동을 시작합니다. 편한 속도로 움직이며 몸을 천천히 풀어주세요.':phase==='work'?`${round}회차 빠르게 시작합니다. 숨이 찰 정도로 속도를 올려주세요.`:phase==='recovery'?`${round}회차 회복 구간입니다. 속도를 낮추고 천천히 호흡하세요.`:phase==='cooldown'?'마무리 운동을 시작합니다. 강도를 낮추고 편하게 움직여주세요.':'운동을 완료했습니다. 수고하셨어요. 천천히 호흡을 고르세요.';}
+function hiitSpeechText(phase,round){return phase==='warmup'?'준비 운동을 시작합니다. 편한 속도로 움직이며 몸을 천천히 풀어주세요.':phase==='work'?`${round}회차 빠르게. 강도는 10점 중 7에서 8. 짧은 말만 할 수 있을 만큼 속도를 올려주세요.`:phase==='recovery'?`${round}회차 회복. 강도는 10점 중 2에서 3. 편하게 대화할 수 있을 만큼 속도를 낮춰주세요.`:phase==='cooldown'?'마무리 운동을 시작합니다. 강도를 낮추고 편하게 움직여주세요.':'운동을 완료했습니다. 수고하셨어요. 천천히 호흡을 고르세요.';}
 function hiitSpeakWeb(text){
   if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
   try{const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=1.05;
@@ -157,13 +157,13 @@ function renderHiit(){
     body=`<section class="card hiit-setup"><div class="set-sec">운동 방식</div><div class="seg hiit-mode"><button class="${c.mode==='bike'?'on':''}" onclick="hiitSet('mode','bike')">실내 자전거</button><button class="${c.mode==='run'?'on':''}" onclick="hiitSet('mode','run')">러닝</button></div><div class="set-sec">인터벌 설정</div><div class="hiit-fields">${field('준비 운동','warmup','분')}${field('빠르게','work','초')}${field('천천히','recovery','초')}${field('반복 수','rounds','회')}${field('마무리','cooldown','분')}</div><div class="hiit-summary">총 <b>${hiitMinutes(hiitPlannedSec(c))}</b><small>빠른 구간 ${hiitMinutes(c.work*c.rounds)} · 마지막 회복 구간 포함</small></div><div class="hiit-options"><div class="grow"><span class="gl">단계 전환 알림음<small class="gsub">빠르게·회복 때 서로 다른 비프음</small></span><button class="sw ${c.sound?'on':''}" onclick="hiitSet('sound',${c.sound?'false':'true'})" aria-label="HIIT 알림음"></button></div><div class="grow"><span class="gl">진동<small class="gsub">구간이 바뀔 때 알려줘요</small></span><button class="sw ${c.vibrate?'on':''}" onclick="hiitSet('vibrate',${c.vibrate?'false':'true'})" aria-label="HIIT 진동"></button></div><button class="grow" onclick="hiitTestCue()"><span class="gl">알림음·진동 테스트</span><span class="gv">${ICON_CHEV}</span></button></div><p class="muted hiit-note">휴대폰 무음 모드에서는 소리가 나지 않을 수 있어요.${hiitNativeSupported()?' 화면을 잠가도 타이머와 알림이 이어져요.':' 화면을 잠그고 쓰려면 Android 앱을 최신 버전으로 업데이트해 주세요.'}</p>${isToday?'<button class="btn primary big hiit-start" onclick="startHiit()">HIIT 시작</button>':'<button class="btn primary big hiit-start" onclick="curDate=today();render()">오늘로 이동</button>'}</section>`;
   }
   if(!s){
-    const voiceControl=`<div class="grow"><span class="gl">음성 안내<small class="gsub">“1회차 빠르게 시작합니다”처럼 읽어줘요</small></span><button class="sw ${c.voice?'on':''}" onclick="hiitSet('voice',${c.voice?'false':'true'})" aria-label="HIIT 음성 안내"></button></div>`;
+    const voiceControl=`<div class="grow"><span class="gl">음성 안내<small class="gsub">회차와 운동 강도를 읽어줘요</small></span><button class="sw ${c.voice?'on':''}" onclick="hiitSet('voice',${c.voice?'false':'true'})" aria-label="HIIT 음성 안내"></button></div>`;
     body=body.replace('<div class="hiit-options">',`<div class="hiit-options">${voiceControl}`)
       .replace('빠르게·회복 때 서로 다른 비프음',c.voice?'음성 안내를 끄면 비프음으로 알려줘요':'빠르게·회복 때 서로 다른 비프음')
       .replace('알림음·진동 테스트','안내·진동 테스트')
       .replace('휴대폰 무음 모드에서는 소리가 나지 않을 수 있어요.','음성 안내는 미디어 볼륨, 비프음은 알림 볼륨을 사용해요. 음성이 작으면 휴대폰 미디어 볼륨을 올린 뒤 안내·진동 테스트를 눌러 보세요.');
   }
-  const guide=!s?`<section class="card hiit-guide"><h3>HIIT 이렇게 해요</h3><ol><li>아래에서 <b>운동 방식·시간·반복 수</b>를 정해요.</li><li><b>음성 안내</b>를 켜고 <b>안내·진동 테스트</b>로 소리를 확인해요. 음성은 미디어 볼륨으로 조절해요.</li><li><b>HIIT 시작</b>을 누른 뒤 “빠르게”에는 숨이 찰 정도로, “천천히 회복”에는 아주 가볍게 움직여요. 끝나면 기록이 저장돼요.</li></ol></section>`:'';
+  const guide=!s?`<section class="card hiit-guide"><h3>HIIT 이렇게 해요</h3><ol><li>아래에서 <b>운동 방식·시간·반복 수</b>를 정해요.</li><li><b>음성 안내</b>를 켜고 <b>안내·진동 테스트</b>로 소리를 확인해요. 음성은 미디어 볼륨으로 조절해요.</li><li><b>HIIT 시작</b>을 누르세요. 빠른 구간은 <b>강도 7~8/10</b>으로 짧은 말만 가능할 정도, 회복은 <b>2~3/10</b>으로 편하게 대화할 수 있을 정도로 움직여요. 끝나면 기록이 저장돼요.</li></ol></section>`:'';
   return `${header}${guide}${body}<section class="card hiit-history"><h3>${isToday?'오늘':'선택한 날짜'}의 HIIT 기록</h3>${hiitHistory(curDate)}</section>`;
 }
 function hiitTick(){

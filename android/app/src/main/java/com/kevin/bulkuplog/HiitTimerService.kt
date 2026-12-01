@@ -453,8 +453,8 @@ class HiitTimerService : Service() {
 
         private fun phaseText(phase: String, round: Int): String = when (phase) {
             "warmup" -> "준비 운동을 시작합니다. 편한 속도로 움직이며 몸을 천천히 풀어주세요."
-            "work" -> "${round}회차 빠르게 시작합니다. 숨이 찰 정도로 속도를 올려주세요."
-            "recovery" -> "${round}회차 회복 구간입니다. 속도를 낮추고 천천히 호흡하세요."
+            "work" -> "${round}회차 빠르게. 강도는 10점 중 7에서 8. 짧은 말만 할 수 있을 만큼 속도를 올려주세요."
+            "recovery" -> "${round}회차 회복. 강도는 10점 중 2에서 3. 편하게 대화할 수 있을 만큼 속도를 낮춰주세요."
             "cooldown" -> "마무리 운동을 시작합니다. 강도를 낮추고 편하게 움직여주세요."
             else -> "운동을 완료했습니다. 수고하셨어요. 천천히 호흡을 고르세요."
         }
