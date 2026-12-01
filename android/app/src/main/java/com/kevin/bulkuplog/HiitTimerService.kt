@@ -440,7 +440,7 @@ class HiitTimerService : Service() {
         }
 
         fun testCue(context: Context, sound: Boolean, vibration: Boolean, voice: Boolean = false) {
-            if (sound && voice) speakOnce(context, "1회차 빠르게")
+            if (sound && voice) speakOnce(context, phaseText("work", 1))
             else if (sound) runCatching {
                 val generator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
                 generator.startTone(ToneGenerator.TONE_DTMF_3, 550)
@@ -452,11 +452,11 @@ class HiitTimerService : Service() {
         }
 
         private fun phaseText(phase: String, round: Int): String = when (phase) {
-            "warmup" -> "준비 운동 시작"
-            "work" -> "${round}회차 빠르게"
-            "recovery" -> "${round}회차 천천히 회복"
-            "cooldown" -> "마무리 운동 시작"
-            else -> "운동 완료"
+            "warmup" -> "준비 운동을 시작합니다. 편한 속도로 움직이며 몸을 천천히 풀어주세요."
+            "work" -> "${round}회차 빠르게 시작합니다. 숨이 찰 정도로 속도를 올려주세요."
+            "recovery" -> "${round}회차 회복 구간입니다. 속도를 낮추고 천천히 호흡하세요."
+            "cooldown" -> "마무리 운동을 시작합니다. 강도를 낮추고 편하게 움직여주세요."
+            else -> "운동을 완료했습니다. 수고하셨어요. 천천히 호흡을 고르세요."
         }
 
         private fun speechAudioAttributes(): AudioAttributes = AudioAttributes.Builder()
