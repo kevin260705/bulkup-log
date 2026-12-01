@@ -1103,7 +1103,11 @@
   .keybox input{width:100%;box-sizing:border-box;margin:10px 0;padding:12px 14px;border-radius:14px;border:1px solid hsl(var(--border));background:hsl(var(--elev));color:hsl(var(--foreground));font:inherit;font-size:14px}
   body[data-hiit=running] .timer,body[data-tab=hiit] .timer{display:none}
   .hiit-head{--c:hsl(var(--primary))}
-  .hiit-setup,.hiit-live,.hiit-history{padding:18px;margin:12px 0}
+  .hiit-guide,.hiit-setup,.hiit-live,.hiit-history{padding:18px;margin:12px 0}
+  .hiit-guide h3{font-size:16px;margin:0 0 12px}
+  .hiit-guide ol{margin:0;padding-left:22px;display:grid;gap:10px;font-size:13px;line-height:1.55;color:hsl(var(--muted-foreground))}
+  .hiit-guide li{padding-left:2px}
+  .hiit-guide b{color:hsl(var(--foreground))}
   .hiit-setup .set-sec{margin:0 0 10px;padding:0}
   .hiit-mode{display:flex;margin-bottom:20px}
   .hiit-mode button{flex:1}
@@ -1169,7 +1173,7 @@
   <button class="btn ghost" onclick="stopBtn()" aria-label="정지"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
 </div></div>
 
-<script src="hiit.js?v=3"></script>
+<script src="hiit.js?v=4"></script>
 <script>
 // ---------- 프로그램 정의 ----------
 const V = {
@@ -3099,7 +3103,7 @@ function setNoti(on){
 }
 window.addEventListener('pagehide',saveNow);
 // ---------- 새 버전 자동 적용: 앱을 열거나 돌아올 때 서버 버전과 비교해서 다르면 새로고침 (기록은 그대로) ----------
-const BUILD='1796106521';
+const BUILD='1796106798';
 let lastVerCheck=0;
 function checkUpdate(){
   if(location.protocol==='file:'||Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();

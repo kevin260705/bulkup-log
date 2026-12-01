@@ -163,7 +163,8 @@ function renderHiit(){
       .replace('알림음·진동 테스트','안내·진동 테스트')
       .replace('휴대폰 무음 모드에서는 소리가 나지 않을 수 있어요.','음성 안내는 미디어 볼륨, 비프음은 알림 볼륨을 사용해요.');
   }
-  return `${header}${body}<section class="card hiit-history"><h3>${isToday?'오늘':'선택한 날짜'}의 HIIT 기록</h3>${hiitHistory(curDate)}</section>`;
+  const guide=!s?`<section class="card hiit-guide"><h3>HIIT 이렇게 해요</h3><ol><li>아래에서 <b>운동 방식·시간·반복 수</b>를 정해요.</li><li><b>음성 안내</b>를 켜고 <b>안내·진동 테스트</b>로 소리를 확인해요. 음성은 미디어 볼륨으로 조절해요.</li><li><b>HIIT 시작</b>을 누른 뒤 “빠르게”에는 숨이 찰 정도로, “천천히 회복”에는 아주 가볍게 움직여요. 끝나면 기록이 저장돼요.</li></ol></section>`:'';
+  return `${header}${guide}${body}<section class="card hiit-history"><h3>${isToday?'오늘':'선택한 날짜'}의 HIIT 기록</h3>${hiitHistory(curDate)}</section>`;
 }
 function hiitTick(){
   const s=hiitSnapshot();
