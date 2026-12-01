@@ -41,7 +41,7 @@ class HiitTimerService : Service() {
                 val key = "${active.phase}:${active.round}:$second"
                 if (second in 1L..3L && key != countdownKey) {
                     countdownKey = key
-                    if (active.sound) beep(ToneGenerator.TONE_PROP_BEEP, 70)
+                    if (active.sound) beep(ToneGenerator.TONE_DTMF_1, 130)
                 }
                 if (second != shownSecond) {
                     shownSecond = second
@@ -208,10 +208,10 @@ class HiitTimerService : Service() {
     private fun cue(current: Session, phase: String) {
         if (current.sound) {
             if (phase == "work") {
-                beep(ToneGenerator.TONE_PROP_BEEP2, 160)
-                handler.postDelayed({ beep(ToneGenerator.TONE_PROP_BEEP2, 160) }, 250L)
+                beep(ToneGenerator.TONE_DTMF_3, 550)
+                handler.postDelayed({ beep(ToneGenerator.TONE_DTMF_3, 550) }, 700L)
             } else if (phase == "done") playCompletionCue()
-            else beep(ToneGenerator.TONE_PROP_ACK, 220)
+            else beep(ToneGenerator.TONE_DTMF_0, 900)
         }
         if (current.vibrate) vibrate(this, phase == "work" || phase == "done")
     }
@@ -381,8 +381,10 @@ class HiitTimerService : Service() {
         fun testCue(context: Context, sound: Boolean, vibration: Boolean) {
             if (sound) runCatching {
                 val generator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
-                generator.startTone(ToneGenerator.TONE_PROP_BEEP2, 180)
-                Handler(Looper.getMainLooper()).postDelayed({ generator.release() }, 500L)
+                generator.startTone(ToneGenerator.TONE_DTMF_3, 550)
+                val callbacks = Handler(Looper.getMainLooper())
+                callbacks.postDelayed({ generator.startTone(ToneGenerator.TONE_DTMF_3, 550) }, 700L)
+                callbacks.postDelayed({ generator.release() }, 1450L)
             }
             if (vibration) vibrate(context, true)
         }
@@ -396,15 +398,15 @@ class HiitTimerService : Service() {
         private fun playCompletionCue() {
             runCatching {
                 val generator = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
-                generator.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
-                Handler(Looper.getMainLooper()).postDelayed({ generator.release() }, 600L)
+                generator.startTone(ToneGenerator.TONE_DTMF_3, 1400)
+                Handler(Looper.getMainLooper()).postDelayed({ generator.release() }, 1600L)
             }
         }
 
         private fun vibrate(context: Context, strong: Boolean) {
             val vibrator = context.getSystemService(Vibrator::class.java)
             if (!vibrator.hasVibrator()) return
-            val pattern = if (strong) longArrayOf(0, 150, 90, 150) else longArrayOf(0, 250)
+            val pattern = if (strong) longArrayOf(0, 300, 120, 300) else longArrayOf(0, 550)
             vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
         }
     }

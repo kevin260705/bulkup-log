@@ -77,9 +77,11 @@ function hiitBeepWeb(frequency=880,duration=.15){
 }
 function hiitCueWeb(phase,s){
   const key=`${s.id}:${phase}:${s.round}:${s.endAt}`;if(hiitWebCueKey===key)return;hiitWebCueKey=key;
-  if(s.sound){hiitBeepWeb(phase==='work'||phase==='done'?1040:660,phase==='done'?.35:.18);
-    if(phase==='work')setTimeout(()=>hiitBeepWeb(1040,.18),230);}
-  if(s.vibrate&&navigator.vibrate)navigator.vibrate(phase==='work'||phase==='done'?[140,80,140]:[230]);
+  if(s.sound){
+    if(phase==='work'){hiitBeepWeb(1040,.55);setTimeout(()=>hiitBeepWeb(1040,.55),700);}
+    else hiitBeepWeb(phase==='done'?1040:660,phase==='done'?1.4:.9);
+  }
+  if(s.vibrate&&navigator.vibrate)navigator.vibrate(phase==='work'||phase==='done'?[300,120,300]:[550]);
 }
 function hiitTestCue(){
   const c=hiitConfig();
@@ -156,7 +158,7 @@ function hiitTick(){
   if(bar)bar.style.width=`${Math.max(0,Math.min(100,Math.round((1-left/(duration||1))*100)))}%`;
   if(!hiitNativeSupported()&&!s.paused&&document.visibilityState==='visible'){
     const second=Math.ceil(left/1000),key=`${s.phase}:${s.round}:${second}`;
-    if(second>=1&&second<=3&&hiitWebCountdownKey!==key){hiitWebCountdownKey=key;if(s.sound)hiitBeepWeb(800,.07);}
+    if(second>=1&&second<=3&&hiitWebCountdownKey!==key){hiitWebCountdownKey=key;if(s.sound)hiitBeepWeb(800,.13);}
   }
 }
 function openHiitFromNative(){view='home';curTab='hiit';curDate=today();render();window.scrollTo(0,0);}

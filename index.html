@@ -1169,7 +1169,7 @@
   <button class="btn ghost" onclick="stopBtn()" aria-label="정지"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
 </div></div>
 
-<script src="hiit.js?v=1"></script>
+<script src="hiit.js?v=2"></script>
 <script>
 // ---------- 프로그램 정의 ----------
 const V = {
@@ -3099,7 +3099,7 @@ function setNoti(on){
 }
 window.addEventListener('pagehide',saveNow);
 // ---------- 새 버전 자동 적용: 앱을 열거나 돌아올 때 서버 버전과 비교해서 다르면 새로고침 (기록은 그대로) ----------
-const BUILD='1796103230';
+const BUILD='1796104465';
 let lastVerCheck=0;
 function checkUpdate(){
   if(location.protocol==='file:'||Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
