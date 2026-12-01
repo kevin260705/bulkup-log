@@ -60,6 +60,10 @@ function hiitTotalRemainingSec(s){
   else if(s.phase==='recovery')sec+=(s.rounds-s.round)*(s.work+s.recovery)+s.cooldown;
   return sec;
 }
+function hiitOverallProgress(s){
+  const total=hiitPlannedSec(s),elapsed=Math.max(0,Math.min(total,total-hiitTotalRemainingSec(s)));
+  return {total,elapsed,pct:total?Math.max(0,Math.min(100,Math.floor(elapsed/total*100))):100};
+}
 function hiitSet(key,value){
   const c=hiitConfig();
   if(key==='mode')c.mode=value==='run'?'run':'bike';
@@ -151,7 +155,8 @@ function renderHiit(){
   if(s){
     const left=hiitFmt(hiitRemainingMs(s)/1000),remaining=hiitFmt(hiitTotalRemainingSec(s));
     const pct=Math.round((1-hiitRemainingMs(s)/(hiitDuration(s,s.phase)*1000||1))*100);
-    body=`<section class="card hiit-live ${s.phase}"><div class="hiit-eyebrow">${s.paused?'일시정지 · ':''}${s.mode==='run'?'러닝':'실내 자전거'} · ${s.round}/${s.rounds}회</div><h2 id="hiitPhase">${hiitPhaseLabel(s.phase)}</h2><div id="hiitRemaining" class="hiit-clock">${left}</div><div class="hiit-progress"><span id="hiitProgress" style="width:${Math.max(0,Math.min(100,pct))}%"></span></div><div class="hiit-remaining">전체 남은 시간 <b id="hiitTotalRemaining">${remaining}</b> · 빠른 구간 완료 <b id="hiitDoneRounds">${s.doneRounds||0}/${s.rounds}</b></div><div class="hiit-actions"><button class="btn primary" onclick="hiitControl('${s.paused?'resume':'pause'}')">${s.paused?'계속':'일시정지'}</button><button class="btn" onclick="hiitControl('skip')">다음 단계</button><button class="btn danger" onclick="hiitControl('stop')">종료</button></div></section>`;
+    const overall=hiitOverallProgress(s);
+    body=`<section class="card hiit-live ${s.phase}"><div class="hiit-eyebrow">${s.paused?'잠깐 멈춤 · ':''}${s.mode==='run'?'러닝':'실내 자전거'} · ${s.round}/${s.rounds}회</div><h2 id="hiitPhase">${hiitPhaseLabel(s.phase)}</h2><div id="hiitRemaining" class="hiit-clock">${left}</div><div class="hiit-phase-label">현재 구간</div><div class="hiit-progress"><span id="hiitProgress" style="width:${Math.max(0,Math.min(100,pct))}%"></span></div><div class="hiit-overall"><div class="hiit-overall-meta"><span>전체 진행</span><b id="hiitOverallText">${overall.pct}% · ${hiitFmt(overall.elapsed)} / ${hiitFmt(overall.total)}</b></div><div id="hiitOverallBar" class="hiit-overall-bar" role="progressbar" aria-label="HIIT 전체 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${overall.pct}"><span id="hiitOverallFill" style="width:${overall.pct}%"></span></div></div><div class="hiit-remaining">전체 남은 시간 <b id="hiitTotalRemaining">${remaining}</b> · 빠른 구간 완료 <b id="hiitDoneRounds">${s.doneRounds||0}/${s.rounds}</b></div>${s.paused?'<p class="hiit-paused-note">타이머가 멈췄어요. 준비되면 운동 계속을 누르세요.</p>':''}<div class="hiit-actions"><button class="btn primary big hiit-pause" onclick="hiitControl('${s.paused?'resume':'pause'}')">${s.paused?'운동 계속':'잠깐 멈춤'}</button><div class="hiit-secondary-actions"><button class="btn" onclick="hiitControl('skip')">다음 단계</button><button class="btn danger" onclick="hiitControl('stop')">운동 종료</button></div></div></section>`;
   }else{
     const field=(label,key,unit,step=1)=>`<label class="hiit-field"><span>${label}</span><span><input type="number" inputmode="numeric" min="${HIIT_LIMITS[key][0]/(unit==='분'?60:1)}" max="${HIIT_LIMITS[key][1]/(unit==='분'?60:1)}" step="${step}" value="${unit==='분'?c[key]/60:c[key]}" onchange="hiitSet('${key}',${unit==='분'?'this.value*60':'this.value'})"><em>${unit}</em></span></label>`;
     body=`<section class="card hiit-setup"><div class="set-sec">운동 방식</div><div class="seg hiit-mode"><button class="${c.mode==='bike'?'on':''}" onclick="hiitSet('mode','bike')">실내 자전거</button><button class="${c.mode==='run'?'on':''}" onclick="hiitSet('mode','run')">러닝</button></div><div class="set-sec">인터벌 설정</div><div class="hiit-fields">${field('준비 운동','warmup','분')}${field('빠르게','work','초')}${field('천천히','recovery','초')}${field('반복 수','rounds','회')}${field('마무리','cooldown','분')}</div><div class="hiit-summary">총 <b>${hiitMinutes(hiitPlannedSec(c))}</b><small>빠른 구간 ${hiitMinutes(c.work*c.rounds)} · 마지막 회복 구간 포함</small></div><div class="hiit-options"><div class="grow"><span class="gl">단계 전환 알림음<small class="gsub">빠르게·회복 때 서로 다른 비프음</small></span><button class="sw ${c.sound?'on':''}" onclick="hiitSet('sound',${c.sound?'false':'true'})" aria-label="HIIT 알림음"></button></div><div class="grow"><span class="gl">진동<small class="gsub">구간이 바뀔 때 알려줘요</small></span><button class="sw ${c.vibrate?'on':''}" onclick="hiitSet('vibrate',${c.vibrate?'false':'true'})" aria-label="HIIT 진동"></button></div><button class="grow" onclick="hiitTestCue()"><span class="gl">알림음·진동 테스트</span><span class="gv">${ICON_CHEV}</span></button></div><p class="muted hiit-note">휴대폰 무음 모드에서는 소리가 나지 않을 수 있어요.${hiitNativeSupported()?' 화면을 잠가도 타이머와 알림이 이어져요.':' 화면을 잠그고 쓰려면 Android 앱을 최신 버전으로 업데이트해 주세요.'}</p>${isToday?'<button class="btn primary big hiit-start" onclick="startHiit()">HIIT 시작</button>':'<button class="btn primary big hiit-start" onclick="curDate=today();render()">오늘로 이동</button>'}</section>`;
@@ -177,6 +182,10 @@ function hiitTick(){
   if(t)t.textContent=hiitFmt(left/1000);
   if(total)total.textContent=hiitFmt(hiitTotalRemainingSec(s));
   if(bar)bar.style.width=`${Math.max(0,Math.min(100,Math.round((1-left/(duration||1))*100)))}%`;
+  const overall=hiitOverallProgress(s),overallText=document.getElementById('hiitOverallText'),overallBar=document.getElementById('hiitOverallBar'),overallFill=document.getElementById('hiitOverallFill');
+  if(overallText)overallText.textContent=`${overall.pct}% · ${hiitFmt(overall.elapsed)} / ${hiitFmt(overall.total)}`;
+  if(overallBar)overallBar.setAttribute('aria-valuenow',overall.pct);
+  if(overallFill)overallFill.style.width=`${overall.pct}%`;
   if(!hiitNativeSupported()&&!s.paused&&document.visibilityState==='visible'){
     const second=Math.ceil(left/1000),key=`${s.phase}:${s.round}:${second}`;
     if(second>=1&&second<=3&&hiitWebCountdownKey!==key){hiitWebCountdownKey=key;if(s.sound)hiitBeepWeb(800,.13);}
